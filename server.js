@@ -9,25 +9,20 @@ const io = new Server(server, {
   cors: { origin: '*' }
 });
 
-// Servir los archivos estáticos de la carpeta "public"
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Guardamos el estado de cada sala en memoria
-// Estructura: { roomId: { videoId, time, isPlaying, lastUpdated } }
+// Estado de cada sala
 const rooms = {};
 
 io.on('connection', (socket) => {
   console.log('Usuario conectado:', socket.id);
 
-  // Unirse a una sala
   socket.on('join-room', (roomId) => {
     socket.join(roomId);
     socket.roomId = roomId;
 
-    // Si la sala ya existe, le enviamos el estado actual al recién llegado
     if (rooms[roomId]) {
       const state = rooms[roomId];
-      // Calculamos el tiempo estimado si el vídeo estaba reproduciéndose
       let currentTime = state.time;
       if (state.isPlaying) {
         currentTime += (Date.now() - state.lastUpdated) / 1000;
@@ -39,19 +34,17 @@ io.on('connection', (socket) => {
       });
     } else {
       rooms[roomId] = {
-        videoId: 'PLOPygVcaVE', // Vídeo por defecto
+        videoId: 'dQw4w9WgXcQ', // Puedes cambiar este ID si quieres
         time: 0,
         isPlaying: false,
         lastUpdated: Date.now()
       };
     }
 
-    // Avisar del número de personas en la sala
     const clients = io.sockets.adapter.rooms.get(roomId)?.size || 0;
     io.to(roomId).emit('room-users', clients);
   });
 
-  // Cambio de vídeo
   socket.on('change-video', ({ roomId, videoId }) => {
     if (!rooms[roomId]) return;
     rooms[roomId] = {
@@ -63,7 +56,6 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('change-video', videoId);
   });
 
-  // Evento PLAY
   socket.on('play', ({ roomId, time }) => {
     if (!rooms[roomId]) return;
     rooms[roomId].time = time;
@@ -72,7 +64,6 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('play', time);
   });
 
-  // Evento PAUSE
   socket.on('pause', ({ roomId, time }) => {
     if (!rooms[roomId]) return;
     rooms[roomId].time = time;
@@ -81,7 +72,6 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('pause', time);
   });
 
-  // Evento SEEK (saltar a otro segundo)
   socket.on('seek', ({ roomId, time }) => {
     if (!rooms[roomId]) return;
     rooms[roomId].time = time;
@@ -89,12 +79,17 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('seek', time);
   });
 
+  // --- NUEVO: Evento de Chat (Texto y GIFs) ---
+  socket.on('chat-message', ({ roomId, user, text, gifUrl }) => {
+    // Lo reenviamos a todos en la sala (incluido quien lo envía)
+    io.to(roomId).emit('chat-message', { user, text, gifUrl, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+  });
+
   socket.on('disconnect', () => {
     if (socket.roomId) {
       const clients = io.sockets.adapter.rooms.get(socket.roomId)?.size || 0;
       io.to(socket.roomId).emit('room-users', clients);
     }
-    console.log('Usuario desconectado:', socket.id);
   });
 });
 
