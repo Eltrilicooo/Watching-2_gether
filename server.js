@@ -82,6 +82,7 @@ io.on('connection', (socket) => {
   // Chat event (Text and GIFs)
   socket.on('chat-message', ({ roomId, user, text, gifUrl }) => {
     io.to(roomId).emit('chat-message', {
+      senderId: socket.id,
       user,
       text,
       gifUrl,
