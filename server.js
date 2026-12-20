@@ -34,7 +34,7 @@ io.on('connection', (socket) => {
       });
     } else {
       rooms[roomId] = {
-        videoId: 'dQw4w9WgXcQ', // Default video ID
+        videoId: 'nb4JvCyKv4eQdU0K', // Default video ID
         time: 0,
         isPlaying: false,
         lastUpdated: Date.now()
