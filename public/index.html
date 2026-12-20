@@ -13,7 +13,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px;
+      padding: 12px;
       min-height: 100vh;
     }
     .container { width: 100%; max-width: 800px; }
@@ -21,7 +21,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       font-size: 0.9rem;
       color: #aaa;
     }
@@ -35,11 +35,11 @@
     .video-wrapper {
       position: relative;
       width: 100%;
-      padding-bottom: 56.25%; /* 16:9 */
+      padding-bottom: 56.25%;
       background: #000;
       border-radius: 12px;
       overflow: hidden;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
     #player {
       position: absolute;
@@ -49,11 +49,11 @@
     .controls {
       display: flex;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     input[type="text"] {
       flex: 1;
-      padding: 12px;
+      padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid #333;
       background: #1a1a1e;
@@ -61,24 +61,135 @@
       font-size: 0.95rem;
     }
     button {
-      padding: 12px 16px;
+      padding: 10px 14px;
       border: none;
       border-radius: 8px;
       background: #e11d48;
       color: white;
       font-weight: 600;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       cursor: pointer;
+      white-space: nowrap;
     }
     button.secondary {
       background: #2563eb;
       width: 100%;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .status {
       text-align: center;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       color: #888;
+      margin-bottom: 12px;
+    }
+
+    /* --- ESTILOS DEL CHAT --- */
+    .chat-box {
+      background: #16161a;
+      border: 1px solid #2a2a32;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      height: 320px;
+      overflow: hidden;
+      position: relative;
+    }
+    .chat-header {
+      padding: 8px 12px;
+      background: #1e1e24;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2a2a32;
+    }
+    .chat-header input {
+      width: 110px;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+    }
+    .chat-messages {
+      flex: 1;
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      background: #232329;
+      padding: 8px 10px;
+      border-radius: 8px;
+      max-width: 85%;
+      word-wrap: break-word;
+      font-size: 0.9rem;
+      align-self: flex-start;
+    }
+    .msg.mine {
+      background: #2563eb;
+      align-self: flex-end;
+    }
+    .msg-meta {
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.65);
+      margin-bottom: 3px;
+    }
+    .msg img.chat-gif {
+      max-width: 100%;
+      max-height: 180px;
+      border-radius: 6px;
+      display: block;
+      margin-top: 4px;
+    }
+    .chat-input-area {
+      display: flex;
+      gap: 6px;
+      padding: 8px;
+      background: #1e1e24;
+      border-top: 1px solid #2a2a32;
+    }
+    .gif-btn {
+      background: #4b5563;
+      padding: 10px 12px;
+    }
+
+    /* --- PANEL DE GIFS (ESTILO DISCORD) --- */
+    .gif-picker {
+      display: none;
+      position: absolute;
+      bottom: 56px;
+      left: 8px;
+      right: 8px;
+      height: 220px;
+      background: #202026;
+      border: 1px solid #3f3f46;
+      border-radius: 10px;
+      padding: 8px;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      z-index: 10;
+    }
+    .gif-picker.open {
+      display: flex;
+    }
+    .gif-results {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .gif-results img {
+      width: 100%;
+      height: 75px;
+      object-fit: cover;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .gif-results img:hover {
+      opacity: 0.8;
     }
   </style>
 </head>
@@ -101,6 +212,31 @@
     </div>
 
     <div class="status" id="status">Cargando reproductor...</div>
+
+    <!-- SECCIÓN DE CHAT -->
+    <div class="chat-box">
+      <div class="chat-header">
+        <span>💬 Chat en vivo</span>
+        <input type="text" id="username-input" placeholder="Tu nombre" value="Yo" />
+      </div>
+
+      <div class="chat-messages" id="chat-messages"></div>
+
+      <!-- BUSCADOR DE GIFS -->
+      <div class="gif-picker" id="gif-picker">
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="gif-search" placeholder="Buscar GIFs en Tenor..." />
+          <button id="gif-close-btn" style="background:#3f3f46; padding:6px 10px;">✕</button>
+        </div>
+        <div class="gif-results" id="gif-results"></div>
+      </div>
+
+      <div class="chat-input-area">
+        <button id="gif-toggle-btn" class="gif-btn">GIF</button>
+        <input type="text" id="chat-input" placeholder="Escribe un mensaje..." />
+        <button id="chat-send-btn">Enviar</button>
+      </div>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -108,7 +244,6 @@
   <script>
     const socket = io();
 
-    // Obtener o generar el ID de sala desde la URL (?room=xxxx)
     const urlParams = new URLSearchParams(window.location.search);
     let roomId = urlParams.get('room');
     if (!roomId) {
@@ -121,7 +256,16 @@
     let isRemoteAction = false;
     let lastKnownTime = 0;
 
-    // Extrae el ID de 11 caracteres de cualquier enlace de YouTube
+    // Detector rápido de saltos en la barra de progreso
+    setInterval(() => {
+      if (!player || typeof player.getCurrentTime !== 'function' || isRemoteAction) return;
+      const now = player.getCurrentTime();
+      if (Math.abs(now - lastKnownTime) > 1.5) {
+        socket.emit('seek', { roomId, time: now });
+      }
+      lastKnownTime = now;
+    }, 500);
+
     function extractVideoId(input) {
       const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
       const match = input.match(regExp);
@@ -134,14 +278,10 @@
       document.getElementById('status').textContent = text;
     }
 
-    // Inicializar la API de YouTube
     function onYouTubeIframeAPIReady() {
       player = new YT.Player('player', {
-        videoId: 'PLOPygVcaVE',
-        playerVars: {
-          playsinline: 1, // Crucial para que en iPhone no se abra a pantalla completa solo
-          rel: 0
-        },
+        videoId: 'dQw4w9WgXcQ',
+        playerVars: { playsinline: 1, rel: 0 },
         events: {
           onReady: () => {
             setStatus('Listo. Comparte el enlace de esta página con tu amiga.');
@@ -154,9 +294,7 @@
 
     function onPlayerStateChange(event) {
       if (isRemoteAction) return;
-
       const currentTime = player.getCurrentTime();
-
       if (event.data === YT.PlayerState.PLAYING) {
         socket.emit('play', { roomId, time: currentTime });
         setStatus('Reproduciendo (sincronizado)');
@@ -166,7 +304,6 @@
       }
     }
 
-    // Botón para desbloquear autoplay en iOS/Android
     document.getElementById('unlock-btn').addEventListener('click', () => {
       if (player && player.playVideo) {
         isRemoteAction = true;
@@ -180,7 +317,6 @@
       }
     });
 
-    // Cargar nuevo vídeo
     document.getElementById('load-btn').addEventListener('click', () => {
       const input = document.getElementById('video-url').value;
       const videoId = extractVideoId(input);
@@ -195,7 +331,6 @@
       document.getElementById('video-url').value = '';
     });
 
-    // --- Eventos recibidos del servidor ---
     socket.on('room-users', (count) => {
       document.getElementById('users-count').textContent =
         count === 1 ? '1 conectado' : `${count} conectados`;
@@ -205,9 +340,7 @@
       if (!player) return;
       isRemoteAction = true;
       player.loadVideoById({ videoId, startSeconds: time });
-      if (!isPlaying) {
-        setTimeout(() => player.pauseVideo(), 400);
-      }
+      if (!isPlaying) setTimeout(() => player.pauseVideo(), 400);
       setTimeout(() => { isRemoteAction = false; }, 800);
     });
 
@@ -221,8 +354,7 @@
     socket.on('play', (time) => {
       isRemoteAction = true;
       const diff = Math.abs(player.getCurrentTime() - time);
-      // Solo saltamos si hay más de 1.5s de diferencia para evitar tirones por latencia
-      if (diff > 1.5) player.seekTo(time, true);
+      if (diff > 0.5) player.seekTo(time, true);
       player.playVideo();
       setStatus('Reproduciendo (sincronizado)');
       setTimeout(() => { isRemoteAction = false; }, 500);
@@ -240,6 +372,108 @@
       isRemoteAction = true;
       player.seekTo(time, true);
       setTimeout(() => { isRemoteAction = false; }, 500);
+    });
+
+    // --- LÓGICA DEL CHAT ---
+    const usernameInput = document.getElementById('username-input');
+    const chatMessages = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+    const chatSendBtn = document.getElementById('chat-send-btn');
+
+    // Guardar el nombre en el móvil para no escribirlo cada vez
+    const savedName = localStorage.getItem('watchTogetherName');
+    if (savedName) usernameInput.value = savedName;
+    usernameInput.addEventListener('change', () => {
+      localStorage.setItem('watchTogetherName', usernameInput.value.trim() || 'Anónimo');
+    });
+
+    function sendMessage(text = '', gifUrl = '') {
+      const user = usernameInput.value.trim() || 'Anónimo';
+      if (!text && !gifUrl) return;
+      socket.emit('chat-message', { roomId, user, text, gifUrl });
+      chatInput.value = '';
+    }
+
+    chatSendBtn.addEventListener('click', () => sendMessage(chatInput.value.trim()));
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendMessage(chatInput.value.trim());
+    });
+
+    socket.on('chat-message', ({ user, text, gifUrl, time }) => {
+      const myName = usernameInput.value.trim() || 'Anónimo';
+      const div = document.createElement('div');
+      div.className = 'msg' + (user === myName ? ' mine' : '');
+
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      meta.textContent = `${user} • ${time}`;
+      div.appendChild(meta);
+
+      if (text) {
+        const p = document.createElement('div');
+        p.textContent = text;
+        div.appendChild(p);
+      }
+      if (gifUrl) {
+        const img = document.createElement('img');
+        img.src = gifUrl;
+        img.className = 'chat-gif';
+        div.appendChild(img);
+      }
+
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    });
+
+    // --- LÓGICA DEL BUSCADOR DE GIFS (TENOR) ---
+    const gifPicker = document.getElementById('gif-picker');
+    const gifToggleBtn = document.getElementById('gif-toggle-btn');
+    const gifCloseBtn = document.getElementById('gif-close-btn');
+    const gifSearch = document.getElementById('gif-search');
+    const gifResults = document.getElementById('gif-results');
+
+    // Clave pública de prueba de Tenor v1 (si algún día deja de funcionar, crea una gratis en console.cloud.google.com o developers.giphy.com)
+    const TENOR_KEY = 'LIVDSRZULELA';
+
+    let searchTimeout;
+
+    async function fetchGifs(query) {
+      gifResults.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#aaa;font-size:0.8rem;">Buscando...</div>';
+      try {
+        const endpoint = query
+          ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(query)}&key=${TENOR_KEY}&limit=12`
+          : `https://g.tenor.com/v1/trending?key=${TENOR_KEY}&limit=12`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        gifResults.innerHTML = '';
+
+        data.results.forEach(item => {
+          const previewUrl = item.media[0].tinygif.url;
+          const img = document.createElement('img');
+          img.src = previewUrl;
+          img.onclick = () => {
+            sendMessage('', previewUrl);
+            gifPicker.classList.remove('open');
+          };
+          gifResults.appendChild(img);
+        });
+      } catch (err) {
+        gifResults.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#f87171;font-size:0.8rem;">Error al cargar GIFs</div>';
+      }
+    }
+
+    gifToggleBtn.addEventListener('click', () => {
+      const isOpen = gifPicker.classList.toggle('open');
+      if (isOpen && gifResults.children.length === 0) {
+        fetchGifs(''); // Carga los GIFs en tendencia al abrir
+      }
+    });
+
+    gifCloseBtn.addEventListener('click', () => gifPicker.classList.remove('open'));
+
+    gifSearch.addEventListener('input', () => {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => fetchGifs(gifSearch.value.trim()), 400);
     });
   </script>
 </body>
