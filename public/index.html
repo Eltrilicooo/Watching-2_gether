@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ver Juntos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0f0f11;
+      color: #f1f1f1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      min-height: 100vh;
+    }
+    .container { width: 100%; max-width: 800px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+    .badge {
+      background: #1f2937;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #60a5fa;
+      font-weight: 600;
+    }
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      padding-bottom: 56.25%; /* 16:9 */
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    #player {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1e;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 12px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #e11d48;
+      color: white;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #2563eb;
+      width: 100%;
+      margin-bottom: 12px;
+    }
+    .status {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span id="room-label">Sala: ...</span>
+      <span class="badge" id="users-count">1 conectado</span>
+    </header>
+
+    <div class="video-wrapper">
+      <div id="player"></div>
+    </div>
+
+    <button id="unlock-btn" class="secondary">▶ Tocar para activar sincronización en móvil</button>
+
+    <div class="controls">
+      <input type="text" id="video-url" placeholder="Pega enlace o ID de YouTube..." />
+      <button id="load-btn">Cargar</button>
+    </div>
+
+    <div class="status" id="status">Cargando reproductor...</div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    const socket = io();
+
+    // Obtener o generar el ID de sala desde la URL (?room=xxxx)
+    const urlParams = new URLSearchParams(window.location.search);
+    let roomId = urlParams.get('room');
+    if (!roomId) {
+      roomId = Math.random().toString(36).substring(2, 8);
+      window.history.replaceState({}, '', `?room=${roomId}`);
+    }
+    document.getElementById('room-label').textContent = `Sala: ${roomId}`;
+
+    let player;
+    let isRemoteAction = false;
+    let lastKnownTime = 0;
+
+    // Extrae el ID de 11 caracteres de cualquier enlace de YouTube
+    function extractVideoId(input) {
+      const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+      const match = input.match(regExp);
+      if (match && match[2].length === 11) return match[2];
+      if (input.trim().length === 11) return input.trim();
+      return null;
+    }
+
+    function setStatus(text) {
+      document.getElementById('status').textContent = text;
+    }
+
+    // Inicializar la API de YouTube
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('player', {
+        videoId: 'PLOPygVcaVE',
+        playerVars: {
+          playsinline: 1, // Crucial para que en iPhone no se abra a pantalla completa solo
+          rel: 0
+        },
+        events: {
+          onReady: () => {
+            setStatus('Listo. Comparte el enlace de esta página con tu amiga.');
+            socket.emit('join-room', roomId);
+          },
+          onStateChange: onPlayerStateChange
+        }
+      });
+    }
+
+    function onPlayerStateChange(event) {
+      if (isRemoteAction) return;
+
+      const currentTime = player.getCurrentTime();
+
+      if (event.data === YT.PlayerState.PLAYING) {
+        socket.emit('play', { roomId, time: currentTime });
+        setStatus('Reproduciendo (sincronizado)');
+      } else if (event.data === YT.PlayerState.PAUSED) {
+        socket.emit('pause', { roomId, time: currentTime });
+        setStatus('Pausado (sincronizado)');
+      }
+    }
+
+    // Botón para desbloquear autoplay en iOS/Android
+    document.getElementById('unlock-btn').addEventListener('click', () => {
+      if (player && player.playVideo) {
+        isRemoteAction = true;
+        player.playVideo();
+        setTimeout(() => {
+          player.pauseVideo();
+          isRemoteAction = false;
+          document.getElementById('unlock-btn').style.display = 'none';
+          setStatus('Sincronización móvil activada');
+        }, 250);
+      }
+    });
+
+    // Cargar nuevo vídeo
+    document.getElementById('load-btn').addEventListener('click', () => {
+      const input = document.getElementById('video-url').value;
+      const videoId = extractVideoId(input);
+      if (!videoId) {
+        alert('No se pudo leer el enlace de YouTube.');
+        return;
+      }
+      isRemoteAction = true;
+      player.loadVideoById(videoId);
+      setTimeout(() => { isRemoteAction = false; }, 500);
+      socket.emit('change-video', { roomId, videoId });
+      document.getElementById('video-url').value = '';
+    });
+
+    // --- Eventos recibidos del servidor ---
+    socket.on('room-users', (count) => {
+      document.getElementById('users-count').textContent =
+        count === 1 ? '1 conectado' : `${count} conectados`;
+    });
+
+    socket.on('sync-state', ({ videoId, time, isPlaying }) => {
+      if (!player) return;
+      isRemoteAction = true;
+      player.loadVideoById({ videoId, startSeconds: time });
+      if (!isPlaying) {
+        setTimeout(() => player.pauseVideo(), 400);
+      }
+      setTimeout(() => { isRemoteAction = false; }, 800);
+    });
+
+    socket.on('change-video', (videoId) => {
+      isRemoteAction = true;
+      player.loadVideoById(videoId);
+      setStatus('Tu amiga ha cambiado el vídeo');
+      setTimeout(() => { isRemoteAction = false; }, 800);
+    });
+
+    socket.on('play', (time) => {
+      isRemoteAction = true;
+      const diff = Math.abs(player.getCurrentTime() - time);
+      // Solo saltamos si hay más de 1.5s de diferencia para evitar tirones por latencia
+      if (diff > 1.5) player.seekTo(time, true);
+      player.playVideo();
+      setStatus('Reproduciendo (sincronizado)');
+      setTimeout(() => { isRemoteAction = false; }, 500);
+    });
+
+    socket.on('pause', (time) => {
+      isRemoteAction = true;
+      player.seekTo(time, true);
+      player.pauseVideo();
+      setStatus('Pausado (sincronizado)');
+      setTimeout(() => { isRemoteAction = false; }, 500);
+    });
+
+    socket.on('seek', (time) => {
+      isRemoteAction = true;
+      player.seekTo(time, true);
+      setTimeout(() => { isRemoteAction = false; }, 500);
+    });
+  </script>
+</body>
+</html>
