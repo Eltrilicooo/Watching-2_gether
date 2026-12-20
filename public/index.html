@@ -13,6 +13,57 @@
       color: #f1f1f1;
     }
 
+    /* Mandatory Username Modal */
+    .username-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 15, 17, 0.96);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+      padding: 20px;
+    }
+    .username-modal.hidden {
+      display: none;
+    }
+    .username-card {
+      background: #1a1a1f;
+      border: 1px solid #2e2e38;
+      border-radius: 14px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+    .username-card h2 {
+      margin-bottom: 8px;
+      font-size: 1.3rem;
+    }
+    .username-card p {
+      font-size: 0.9rem;
+      color: #9ca3af;
+      margin-bottom: 18px;
+    }
+    .username-card input {
+      width: 100%;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .username-card button {
+      width: 100%;
+      background: #2563eb;
+      padding: 12px;
+      font-size: 1rem;
+    }
+    .username-error {
+      color: #f87171;
+      font-size: 0.8rem;
+      margin-bottom: 10px;
+      min-height: 16px;
+    }
+
     /* Main split layout: video on left, resizable chat on right */
     .app-layout {
       display: flex;
@@ -133,9 +184,9 @@
       align-items: center;
       border-bottom: 1px solid #2a2a32;
     }
-    .chat-header input {
-      width: 110px;
-      padding: 4px 8px;
+    .chat-user-tag {
+      color: #93c5fd;
+      font-weight: 500;
       font-size: 0.8rem;
     }
     .chat-messages {
@@ -255,6 +306,17 @@
   </style>
 </head>
 <body>
+  <!-- USERNAME MODAL -->
+  <div class="username-modal" id="username-modal">
+    <div class="username-card">
+      <h2>Choose a username</h2>
+      <p>Enter your name before joining the room.</p>
+      <input type="text" id="modal-username-input" placeholder="e.g. Alex" maxlength="20" autocomplete="off" />
+      <div class="username-error" id="username-error"></div>
+      <button id="join-room-btn">Join Room</button>
+    </div>
+  </div>
+
   <div class="drag-overlay" id="drag-overlay"></div>
 
   <div class="app-layout" id="app-layout">
@@ -286,7 +348,7 @@
     <div class="chat-box" id="chat-box">
       <div class="chat-header">
         <span>💬 Live Chat</span>
-        <input type="text" id="username-input" placeholder="Your name" value="Me" />
+        <span class="chat-user-tag" id="chat-user-tag"></span>
       </div>
 
       <div class="chat-messages" id="chat-messages"></div>
@@ -321,13 +383,42 @@
     }
     document.getElementById('room-label').textContent = `Room: ${roomId}`;
 
+    // Username selection logic
+    let currentUsername = '';
+    const usernameModal = document.getElementById('username-modal');
+    const modalUsernameInput = document.getElementById('modal-username-input');
+    const usernameError = document.getElementById('username-error');
+    const joinRoomBtn = document.getElementById('join-room-btn');
+    const chatUserTag = document.getElementById('chat-user-tag');
+
+    function confirmUsername() {
+      const name = modalUsernameInput.value.trim();
+      if (!name) {
+        usernameError.textContent = 'Please enter a username.';
+        modalUsernameInput.focus();
+        return;
+      }
+      currentUsername = name;
+      chatUserTag.textContent = `You: ${currentUsername}`;
+      usernameModal.classList.add('hidden');
+      if (player && typeof player.getCurrentTime === 'function') {
+        socket.emit('join-room', roomId);
+      }
+    }
+
+    joinRoomBtn.addEventListener('click', confirmUsername);
+    modalUsernameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') confirmUsername();
+    });
+    modalUsernameInput.focus();
+
     let player;
     let isRemoteAction = false;
     let lastKnownTime = 0;
 
     // Fast seek detector
     setInterval(() => {
-      if (!player || typeof player.getCurrentTime !== 'function' || isRemoteAction) return;
+      if (!player || typeof player.getCurrentTime !== 'function' || isRemoteAction || !currentUsername) return;
       const now = player.getCurrentTime();
       if (Math.abs(now - lastKnownTime) > 1.5) {
         socket.emit('seek', { roomId, time: now });
@@ -354,7 +445,9 @@
         events: {
           onReady: () => {
             setStatus('Ready.');
-            socket.emit('join-room', roomId);
+            if (currentUsername) {
+              socket.emit('join-room', roomId);
+            }
           },
           onStateChange: onPlayerStateChange
         }
@@ -362,7 +455,7 @@
     }
 
     function onPlayerStateChange(event) {
-      if (isRemoteAction) return;
+      if (isRemoteAction || !currentUsername) return;
       const currentTime = player.getCurrentTime();
       if (event.data === YT.PlayerState.PLAYING) {
         socket.emit('play', { roomId, time: currentTime });
@@ -488,21 +581,14 @@
     window.addEventListener('touchend', stopResize);
 
     // Chat logic
-    const usernameInput = document.getElementById('username-input');
     const chatMessages = document.getElementById('chat-messages');
     const chatInput = document.getElementById('chat-input');
     const chatSendBtn = document.getElementById('chat-send-btn');
 
-    const savedName = localStorage.getItem('watchTogetherName');
-    if (savedName) usernameInput.value = savedName;
-    usernameInput.addEventListener('change', () => {
-      localStorage.setItem('watchTogetherName', usernameInput.value.trim() || 'Anonymous');
-    });
-
     function sendMessage(text = '', gifUrl = '') {
-      const user = usernameInput.value.trim() || 'Anonymous';
+      if (!currentUsername) return;
       if (!text && !gifUrl) return;
-      socket.emit('chat-message', { roomId, user, text, gifUrl });
+      socket.emit('chat-message', { roomId, user: currentUsername, text, gifUrl });
       chatInput.value = '';
     }
 
@@ -511,10 +597,9 @@
       if (e.key === 'Enter') sendMessage(chatInput.value.trim());
     });
 
-    socket.on('chat-message', ({ user, text, gifUrl, time }) => {
-      const myName = usernameInput.value.trim() || 'Anonymous';
+    socket.on('chat-message', ({ senderId, user, text, gifUrl, time }) => {
       const div = document.createElement('div');
-      div.className = 'msg' + (user === myName ? ' mine' : '');
+      div.className = 'msg' + (senderId === socket.id ? ' mine' : '');
 
       const meta = document.createElement('div');
       meta.className = 'msg-meta';
