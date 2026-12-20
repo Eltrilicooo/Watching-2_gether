@@ -11,11 +11,11 @@ const io = new Server(server, {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Estado de cada sala
+// State for each room
 const rooms = {};
 
 io.on('connection', (socket) => {
-  console.log('Usuario conectado:', socket.id);
+  console.log('User connected:', socket.id);
 
   socket.on('join-room', (roomId) => {
     socket.join(roomId);
@@ -34,7 +34,7 @@ io.on('connection', (socket) => {
       });
     } else {
       rooms[roomId] = {
-        videoId: 'dQw4w9WgXcQ', // Puedes cambiar este ID si quieres
+        videoId: 'dQw4w9WgXcQ', // Default video ID
         time: 0,
         isPlaying: false,
         lastUpdated: Date.now()
@@ -79,10 +79,14 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('seek', time);
   });
 
-  // --- NUEVO: Evento de Chat (Texto y GIFs) ---
+  // Chat event (Text and GIFs)
   socket.on('chat-message', ({ roomId, user, text, gifUrl }) => {
-    // Lo reenviamos a todos en la sala (incluido quien lo envía)
-    io.to(roomId).emit('chat-message', { user, text, gifUrl, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    io.to(roomId).emit('chat-message', {
+      user,
+      text,
+      gifUrl,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
   });
 
   socket.on('disconnect', () => {
@@ -90,10 +94,11 @@ io.on('connection', (socket) => {
       const clients = io.sockets.adapter.rooms.get(socket.roomId)?.size || 0;
       io.to(socket.roomId).emit('room-users', clients);
     }
+    console.log('User disconnected:', socket.id);
   });
 });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`Servidor funcionando en http://localhost:${PORT}`);
+  console.log(`Server running at http://localhost:${PORT}`);
 });
