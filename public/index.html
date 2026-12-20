@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ver Juntos</title>
+  <title>Watch Together</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -83,7 +83,7 @@
       margin-bottom: 12px;
     }
 
-    /* --- ESTILOS DEL CHAT --- */
+    /* Chat styles */
     .chat-box {
       background: #16161a;
       border: 1px solid #2a2a32;
@@ -154,7 +154,7 @@
       padding: 10px 12px;
     }
 
-    /* --- PANEL DE GIFS (ESTILO DISCORD) --- */
+    /* GIF picker */
     .gif-picker {
       display: none;
       position: absolute;
@@ -196,36 +196,36 @@
 <body>
   <div class="container">
     <header>
-      <span id="room-label">Sala: ...</span>
-      <span class="badge" id="users-count">1 conectado</span>
+      <span id="room-label">Room: ...</span>
+      <span class="badge" id="users-count">1 connected</span>
     </header>
 
     <div class="video-wrapper">
       <div id="player"></div>
     </div>
 
-    <button id="unlock-btn" class="secondary">▶ Tocar para activar sincronización en móvil</button>
+    <button id="unlock-btn" class="secondary">▶ Tap to enable mobile sync</button>
 
     <div class="controls">
-      <input type="text" id="video-url" placeholder="Pega enlace o ID de YouTube..." />
-      <button id="load-btn">Cargar</button>
+      <input type="text" id="video-url" placeholder="Paste YouTube link or ID..." />
+      <button id="load-btn">Load</button>
     </div>
 
-    <div class="status" id="status">Cargando reproductor...</div>
+    <div class="status" id="status">Loading player...</div>
 
-    <!-- SECCIÓN DE CHAT -->
+    <!-- Chat section -->
     <div class="chat-box">
       <div class="chat-header">
-        <span>💬 Chat en vivo</span>
-        <input type="text" id="username-input" placeholder="Tu nombre" value="Yo" />
+        <span>💬 Live Chat</span>
+        <input type="text" id="username-input" placeholder="Your name" value="Me" />
       </div>
 
       <div class="chat-messages" id="chat-messages"></div>
 
-      <!-- BUSCADOR DE GIFS -->
+      <!-- GIF picker -->
       <div class="gif-picker" id="gif-picker">
         <div style="display:flex; gap:6px;">
-          <input type="text" id="gif-search" placeholder="Buscar GIFs en Tenor..." />
+          <input type="text" id="gif-search" placeholder="Search Tenor GIFs..." />
           <button id="gif-close-btn" style="background:#3f3f46; padding:6px 10px;">✕</button>
         </div>
         <div class="gif-results" id="gif-results"></div>
@@ -233,8 +233,8 @@
 
       <div class="chat-input-area">
         <button id="gif-toggle-btn" class="gif-btn">GIF</button>
-        <input type="text" id="chat-input" placeholder="Escribe un mensaje..." />
-        <button id="chat-send-btn">Enviar</button>
+        <input type="text" id="chat-input" placeholder="Type a message..." />
+        <button id="chat-send-btn">Send</button>
       </div>
     </div>
   </div>
@@ -250,13 +250,13 @@
       roomId = Math.random().toString(36).substring(2, 8);
       window.history.replaceState({}, '', `?room=${roomId}`);
     }
-    document.getElementById('room-label').textContent = `Sala: ${roomId}`;
+    document.getElementById('room-label').textContent = `Room: ${roomId}`;
 
     let player;
     let isRemoteAction = false;
     let lastKnownTime = 0;
 
-    // Detector rápido de saltos en la barra de progreso
+    // Fast seek detector
     setInterval(() => {
       if (!player || typeof player.getCurrentTime !== 'function' || isRemoteAction) return;
       const now = player.getCurrentTime();
@@ -284,7 +284,7 @@
         playerVars: { playsinline: 1, rel: 0 },
         events: {
           onReady: () => {
-            setStatus('Listo. Comparte el enlace de esta página con tu amiga.');
+            setStatus('Ready.');
             socket.emit('join-room', roomId);
           },
           onStateChange: onPlayerStateChange
@@ -297,10 +297,10 @@
       const currentTime = player.getCurrentTime();
       if (event.data === YT.PlayerState.PLAYING) {
         socket.emit('play', { roomId, time: currentTime });
-        setStatus('Reproduciendo (sincronizado)');
+        setStatus('Playing (synced)');
       } else if (event.data === YT.PlayerState.PAUSED) {
         socket.emit('pause', { roomId, time: currentTime });
-        setStatus('Pausado (sincronizado)');
+        setStatus('Paused (synced)');
       }
     }
 
@@ -312,7 +312,7 @@
           player.pauseVideo();
           isRemoteAction = false;
           document.getElementById('unlock-btn').style.display = 'none';
-          setStatus('Sincronización móvil activada');
+          setStatus('Mobile sync enabled');
         }, 250);
       }
     });
@@ -321,7 +321,7 @@
       const input = document.getElementById('video-url').value;
       const videoId = extractVideoId(input);
       if (!videoId) {
-        alert('No se pudo leer el enlace de YouTube.');
+        alert('Could not read the YouTube link.');
         return;
       }
       isRemoteAction = true;
@@ -332,8 +332,7 @@
     });
 
     socket.on('room-users', (count) => {
-      document.getElementById('users-count').textContent =
-        count === 1 ? '1 conectado' : `${count} conectados`;
+      document.getElementById('users-count').textContent = `${count} connected`;
     });
 
     socket.on('sync-state', ({ videoId, time, isPlaying }) => {
@@ -347,7 +346,7 @@
     socket.on('change-video', (videoId) => {
       isRemoteAction = true;
       player.loadVideoById(videoId);
-      setStatus('Tu amiga ha cambiado el vídeo');
+      setStatus('Video changed');
       setTimeout(() => { isRemoteAction = false; }, 800);
     });
 
@@ -356,7 +355,7 @@
       const diff = Math.abs(player.getCurrentTime() - time);
       if (diff > 0.5) player.seekTo(time, true);
       player.playVideo();
-      setStatus('Reproduciendo (sincronizado)');
+      setStatus('Playing (synced)');
       setTimeout(() => { isRemoteAction = false; }, 500);
     });
 
@@ -364,7 +363,7 @@
       isRemoteAction = true;
       player.seekTo(time, true);
       player.pauseVideo();
-      setStatus('Pausado (sincronizado)');
+      setStatus('Paused (synced)');
       setTimeout(() => { isRemoteAction = false; }, 500);
     });
 
@@ -374,21 +373,20 @@
       setTimeout(() => { isRemoteAction = false; }, 500);
     });
 
-    // --- LÓGICA DEL CHAT ---
+    // Chat logic
     const usernameInput = document.getElementById('username-input');
     const chatMessages = document.getElementById('chat-messages');
     const chatInput = document.getElementById('chat-input');
     const chatSendBtn = document.getElementById('chat-send-btn');
 
-    // Guardar el nombre en el móvil para no escribirlo cada vez
     const savedName = localStorage.getItem('watchTogetherName');
     if (savedName) usernameInput.value = savedName;
     usernameInput.addEventListener('change', () => {
-      localStorage.setItem('watchTogetherName', usernameInput.value.trim() || 'Anónimo');
+      localStorage.setItem('watchTogetherName', usernameInput.value.trim() || 'Anonymous');
     });
 
     function sendMessage(text = '', gifUrl = '') {
-      const user = usernameInput.value.trim() || 'Anónimo';
+      const user = usernameInput.value.trim() || 'Anonymous';
       if (!text && !gifUrl) return;
       socket.emit('chat-message', { roomId, user, text, gifUrl });
       chatInput.value = '';
@@ -400,7 +398,7 @@
     });
 
     socket.on('chat-message', ({ user, text, gifUrl, time }) => {
-      const myName = usernameInput.value.trim() || 'Anónimo';
+      const myName = usernameInput.value.trim() || 'Anonymous';
       const div = document.createElement('div');
       div.className = 'msg' + (user === myName ? ' mine' : '');
 
@@ -425,20 +423,18 @@
       chatMessages.scrollTop = chatMessages.scrollHeight;
     });
 
-    // --- LÓGICA DEL BUSCADOR DE GIFS (TENOR) ---
+    // GIF picker logic (Tenor)
     const gifPicker = document.getElementById('gif-picker');
     const gifToggleBtn = document.getElementById('gif-toggle-btn');
     const gifCloseBtn = document.getElementById('gif-close-btn');
     const gifSearch = document.getElementById('gif-search');
     const gifResults = document.getElementById('gif-results');
 
-    // Clave pública de prueba de Tenor v1 (si algún día deja de funcionar, crea una gratis en console.cloud.google.com o developers.giphy.com)
     const TENOR_KEY = 'LIVDSRZULELA';
-
     let searchTimeout;
 
     async function fetchGifs(query) {
-      gifResults.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#aaa;font-size:0.8rem;">Buscando...</div>';
+      gifResults.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#aaa;font-size:0.8rem;">Searching...</div>';
       try {
         const endpoint = query
           ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(query)}&key=${TENOR_KEY}&limit=12`
@@ -458,14 +454,14 @@
           gifResults.appendChild(img);
         });
       } catch (err) {
-        gifResults.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#f87171;font-size:0.8rem;">Error al cargar GIFs</div>';
+        gifResults.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#f87171;font-size:0.8rem;">Error loading GIFs</div>';
       }
     }
 
     gifToggleBtn.addEventListener('click', () => {
       const isOpen = gifPicker.classList.toggle('open');
       if (isOpen && gifResults.children.length === 0) {
-        fetchGifs(''); // Carga los GIFs en tendencia al abrir
+        fetchGifs('');
       }
     });
 
